@@ -229,8 +229,8 @@ _2411_PARAMS_MELTEM: dict[str, FanParamInfo] = {
     "53": FanParamInfo(  # Kennzahl 83, read-only counter
         "Unit operating hours (h)", 0, 0x7FFFFFFF, 1, "20", "h"
     ),
-    "54": FanParamInfo(  # Kennzahl 84, read-only counter
-        "Fan motor operating hours (h)", 0, 0x7FFFFFFF, 1, "20", "h"
+    "54": FanParamInfo(  # Kennzahl 84 (both fan motors), read-only counter
+        "Fan motors operating hours (h)", 0, 0x7FFFFFFF, 1, "20", "h"
     ),
     "65": FanParamInfo(  # Kennzahl 101
         "External switch mode (0=off, 1=airflow, 2=mode)", 0, 3, 1, "00", ""
