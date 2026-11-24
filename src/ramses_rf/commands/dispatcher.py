@@ -103,11 +103,26 @@ class CommandDispatcher:
         if registry is None:
             return intent
         device = getattr(registry, "device_by_id", {}).get(intent.dst.id)
-        get_schema = getattr(device, "get_2411_param_schema", None)
-        if not callable(get_schema):
-            return intent
+        param_id = str(intent.get("param_id", "") or "")
 
-        schema = get_schema(str(intent.get("param_id", "") or ""))
+        # The vendor strategy can protect parameters (e.g. a factory reset)
+        # and supply its own parameter set when the device hasn't reported
+        # a definition yet (e.g. Meltem Kennzahlen, which aren't in the
+        # generic set).
+        get_strategy = getattr(device, "get_configured_strategy", None)
+        strategy = get_strategy() if callable(get_strategy) else None
+        try:
+            key = f"{int(param_id, 16):02X}"
+        except ValueError:
+            key = param_id.upper()
+        if strategy is not None and key in strategy.protected_params:
+            raise ValueError(
+                f"Parameter {key} must not be written to {intent.dst.id} "
+                f"(protected by the '{strategy.scheme}' scheme)"
+            )
+
+        get_schema = getattr(device, "get_2411_param_schema", None)
+        schema = get_schema(param_id) if callable(get_schema) else None
         if isinstance(schema, FanParamInfo):
             _LOGGER.debug(
                 "%s < 2411 param %s: using device-reported schema (data_type %s)",
@@ -116,6 +131,16 @@ class CommandDispatcher:
                 schema.data_type,
             )
             return intent.with_data(fan_param_schema=schema)
+
+        static = strategy.fan_params.get(key) if strategy is not None else None
+        if isinstance(static, FanParamInfo):
+            _LOGGER.debug(
+                "%s < 2411 param %s: using the '%s' parameter set",
+                intent.dst.id,
+                intent.get("param_id"),
+                strategy.scheme if strategy is not None else "",
+            )
+            return intent.with_data(fan_param_schema=static)
         return intent
 
     async def send(

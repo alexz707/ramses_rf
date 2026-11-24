@@ -14,6 +14,7 @@ from typing import Protocol, cast, runtime_checkable
 from ramses_rf.enums import DevType
 from ramses_rf.exceptions import BindingError, DeviceNotFaked
 from ramses_rf.models import HvacState
+from ramses_rf.models.hvac_schemas import _2411_PARAMS_SCHEMA, FanParamInfo
 from ramses_rf.typing import SchemaT
 from ramses_tx.const import Code, IndexT
 from ramses_tx.typing import DeviceIdT
@@ -135,6 +136,18 @@ class HvacStrategy(Protocol):
             not a recognizable boost command for this vendor.
         :rtype: str | None
         """
+        ...
+
+    # --- 2411 parameters ---
+
+    @property
+    def fan_params(self) -> dict[str, FanParamInfo]:
+        """The 2411 parameter set of this vendor (param ID → definition)."""
+        ...
+
+    @property
+    def protected_params(self) -> frozenset[str]:
+        """2411 parameter IDs that must never be written (e.g. a reset)."""
         ...
 
 
@@ -532,3 +545,33 @@ class HvacStrategyBase:
         :rtype: str | None
         """
         return None
+
+    # --- 2411 parameters ---
+
+    #: Parameter IDs that must never be written — overridden by subclasses
+    _protected_params: frozenset[str] = frozenset()
+
+    @property
+    def fan_params(self) -> dict[str, FanParamInfo]:
+        """The 2411 parameter set of this vendor (param ID → definition).
+
+        The static definitions used to name parameters and to encode a
+        write when the device hasn't reported its own definition yet.
+        The base implementation returns the generic (Orcon-based) set.
+
+        :returns: Dict of parameter ID (2 hex digits) → definition.
+        :rtype: dict[str, FanParamInfo]
+        """
+        return dict(_2411_PARAMS_SCHEMA)
+
+    @property
+    def protected_params(self) -> frozenset[str]:
+        """2411 parameter IDs that must never be written.
+
+        E.g. a parameter that triggers a factory reset.  Writes to these
+        IDs are refused even if the device reports a definition for them.
+
+        :returns: Set of parameter IDs (2 hex digits).
+        :rtype: frozenset[str]
+        """
+        return self._protected_params

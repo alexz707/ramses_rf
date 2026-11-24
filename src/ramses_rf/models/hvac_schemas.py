@@ -18,6 +18,7 @@ class FanParamInfo:
 _22F1_MODE_MAX: dict[str, str | None] = {
     "climarad": "06",
     "itho": "04",
+    "meltem": "06",
     "nuaire": "0A",
     "vasco": "06",
     "orcon": "07",
@@ -29,6 +30,14 @@ _22F1_MODE_ITHO: dict[str, str] = {
     "02": "low",
     "03": "medium",
     "04": "high",
+}
+#: Meltem 22F1 ``00 MM 06`` mode index (the unit's own status frame)
+_22F1_MODE_MELTEM: dict[str, str] = {
+    "00": "low",
+    "01": "medium",
+    "02": "high",
+    "04": "boost",
+    "06": "manual",  # any program set over RF that isn't a switch preset
 }
 _22F1_MODE_NUAIRE: dict[str, str] = {
     "02": "normal",
@@ -58,6 +67,7 @@ _22F1_MODE_VASCO: dict[str, str] = {
 _22F1_SCHEMES: dict[str, dict[str, str]] = {
     "climarad": _22F1_MODE_VASCO,
     "itho": _22F1_MODE_ITHO,
+    "meltem": _22F1_MODE_MELTEM,
     "nuaire": _22F1_MODE_NUAIRE,
     "orcon": _22F1_MODE_ORCON,
     "vasco": _22F1_MODE_VASCO,
@@ -152,4 +162,77 @@ _2411_PARAMS_SCHEMA: dict[str, FanParamInfo] = {
     ),
     "F5": FanParamInfo("Pre-heater limit (°C)", -15, -5, 1, "92", "°C"),
     "F6": FanParamInfo("Pre-heater hysteresis (°C)", 0.5, 5, 0.5, "92", "°C"),
+}
+
+# Meltem M-WRG units (Orcon RF module, 10E0 model VMD-22RES22): the 2411
+# parameter ID is the Meltem "Kennzahl" (decimal, from the M-WRG-FBH remote
+# manual) written in hex.  These IDs were read over RF from M-WRG-S M units;
+# data types and ranges are the ones the units report in their RP 2411.  The
+# Orcon IDs above mean different settings on a Meltem unit, or get no reply.
+# Kennzahl 93 (5D) is a factory reset and is deliberately not listed (see
+# MeltemStrategy.protected_params).
+_2411_PARAMS_MELTEM: dict[str, FanParamInfo] = {
+    "07": FanParamInfo(  # Kennzahl 7
+        "Pause between sniffing runs (min)", 1, 255, 1, "00", "min"
+    ),
+    "08": FanParamInfo(  # Kennzahl 8
+        "Sniffing duration (min)", 1, 255, 1, "00", "min"
+    ),
+    "09": FanParamInfo(  # Kennzahl 9
+        "Airflow while sniffing (m³/h)", 10, 100, 10, "00", "m³/h"
+    ),
+    "0A": FanParamInfo(  # Kennzahl 10
+        "Air flaps in standby (0=open, 1=closed)", 0, 1, 1, "00", ""
+    ),
+    "0B": FanParamInfo(  # Kennzahl 11
+        "Intensive ventilation airflow (m³/h)", 0, 100, 10, "00", "m³/h"
+    ),
+    "0C": FanParamInfo(  # Kennzahl 12
+        "Intensive ventilation duration (min)", 0, 240, 1, "00", "min"
+    ),
+    "0D": FanParamInfo(  # Kennzahl 13
+        "LOW (level I) airflow (m³/h)", 0, 100, 10, "00", "m³/h"
+    ),
+    "0E": FanParamInfo(  # Kennzahl 14
+        "MEDIUM (level II) airflow (m³/h)", 0, 100, 10, "00", "m³/h"
+    ),
+    "0F": FanParamInfo(  # Kennzahl 15
+        "HIGH (level III) airflow (m³/h)", 0, 100, 10, "00", "m³/h"
+    ),
+    "10": FanParamInfo(  # Kennzahl 16
+        "Mode of switch position I", 0, 14, 1, "00", ""
+    ),
+    "11": FanParamInfo(  # Kennzahl 17
+        "Mode of switch position II", 0, 14, 1, "00", ""
+    ),
+    "12": FanParamInfo(  # Kennzahl 18
+        "Mode of switch position III", 0, 14, 1, "00", ""
+    ),
+    "24": FanParamInfo(  # Kennzahl 36
+        "Humidity control start value (%)", 40, 80, 1, "00", "%"
+    ),
+    "2A": FanParamInfo(  # Kennzahl 42
+        "Extract airflow in supply-only mode (m³/h)", 0, 100, 10, "00", "m³/h"
+    ),
+    "2B": FanParamInfo(  # Kennzahl 43
+        "Supply airflow in supply-only mode (m³/h)", 0, 100, 10, "00", "m³/h"
+    ),
+    "2E": FanParamInfo(  # Kennzahl 46
+        "Extract airflow in extract-only mode (m³/h)", 0, 100, 10, "00", "m³/h"
+    ),
+    "2F": FanParamInfo(  # Kennzahl 47
+        "Supply airflow in extract-only mode (m³/h)", 0, 100, 10, "00", "m³/h"
+    ),
+    "39": FanParamInfo(  # Kennzahl 57
+        "Continuous ventilation airflow (m³/h)", 0, 100, 10, "00", "m³/h"
+    ),
+    "53": FanParamInfo(  # Kennzahl 83, read-only counter
+        "Unit operating hours (h)", 0, 0x7FFFFFFF, 1, "20", "h"
+    ),
+    "54": FanParamInfo(  # Kennzahl 84, read-only counter
+        "Fan motor operating hours (h)", 0, 0x7FFFFFFF, 1, "20", "h"
+    ),
+    "65": FanParamInfo(  # Kennzahl 101
+        "External switch mode (0=off, 1=airflow, 2=mode)", 0, 3, 1, "00", ""
+    ),
 }

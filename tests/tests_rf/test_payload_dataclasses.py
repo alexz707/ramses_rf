@@ -1182,6 +1182,7 @@ def test_hvac_filter_change_payload_10d0_reset_parity() -> None:
         "days_lifetime": None,
         "remaining_percent": None,
         "reset_counter": True,
+        "days_lsb": None,
     }
 
 

@@ -52,7 +52,6 @@ from ramses_rf.messages import Message
 from ramses_rf.models import DeviceTraits, HvacState
 from ramses_rf.models.hvac_schemas import (
     _2411_ENCODABLE_DATA_TYPES,
-    _2411_PARAMS_SCHEMA,
     FanParamInfo,
 )
 from ramses_rf.payloads.hvac import HvacFanParamPayload
@@ -593,7 +592,7 @@ class HvacVentilator(FilterChange):  # FAN: RP/31DA, I/31D[9A], 2411
             return
 
         param_id = f"{definition.parameter_id:02X}"
-        static = _2411_PARAMS_SCHEMA.get(param_id)
+        static = self.get_strategy().fan_params.get(param_id)
         self._params_2411_schema[param_id] = FanParamInfo(
             description=(
                 static.description if static else f"Parameter {param_id}"

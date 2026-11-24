@@ -516,6 +516,8 @@ def test_update_hvac_state_10d0_rp_to_fan_sets_flag() -> None:
     target._supports_10d0 = False
     target._strategy = None
     target._scheme = None
+    target.entity_state = MagicMock()  # no 10E0 model seen
+    target.entity_state.get_cached_value.return_value = None
     target.id = cast(DeviceIdT, "32:153289")
     msg = _make_msg(Code._10D0)
     msg.verb = Verb.RP

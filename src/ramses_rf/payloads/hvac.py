@@ -224,6 +224,11 @@ class HvacFilterChangePayload(PayloadBase):
       Field-spaced hex : 00 B4 B4 C8 0000
       Payload hex      : 00B4B4C80000
 
+    Meltem M-WRG variant (bytes 1-2 are N/A, bytes 4-5 hold the low byte
+    of days remaining and of the lifetime, e.g. 0x16F = 367 days):
+      Field-spaced hex : 00 FE FE C3 67 6F
+      Payload hex      : 00FEFEC3676F
+
     :param remaining_days: Remaining filter days integer, or None
         if reset command.
     :type remaining_days: int | None
@@ -235,6 +240,9 @@ class HvacFilterChangePayload(PayloadBase):
     :type remaining_percent: float | None
     :param reset_counter: True if reset command payload (00FF).
     :type reset_counter: bool
+    :param days_lsb: Low bytes of days remaining / lifetime from bytes
+        4-5, when bytes 1-2 are N/A (Meltem), or None.
+    :type days_lsb: tuple[int, int] | None
 
     Sample Packet Logs:
     # 2022-07-03T22:52:34.571579 045  W --- 37:171871 32:155617 --:------ 10D0 002 00FF
@@ -249,6 +257,7 @@ class HvacFilterChangePayload(PayloadBase):
     days_lifetime: int | None = None
     remaining_percent: float | None = None
     reset_counter: bool = False
+    days_lsb: tuple[int, int] | None = None
 
     @classmethod
     def from_bytes(cls, raw_data: bytes) -> Self:
@@ -269,8 +278,18 @@ class HvacFilterChangePayload(PayloadBase):
         parse_data = (
             raw_data if len(raw_data) >= 6 else raw_data.ljust(6, b"\x00")
         )
-        _hdr, rem_days, life_days, rem_pct_raw, _trailer = struct.unpack_from(
+        _hdr, rem_days, life_days, rem_pct_raw, trailer = struct.unpack_from(
             cls._STRUCT_FMT_6B, parse_data, 0
+        )
+        # Some fans (e.g. Meltem M-WRG) send N/A in bytes 1-2 and the low
+        # bytes of days remaining / lifetime in bytes 4-5 instead.
+        days_lsb = (
+            (trailer[0], trailer[1])
+            if len(raw_data) >= 6
+            and rem_days in (0xFE, 0xFF)
+            and life_days in (0xFE, 0xFF)
+            and trailer not in (b"\x00\x00", b"\xff\xff")
+            else None
         )
         return cls(
             remaining_days=None if rem_days in (0xFE, 0xFF) else rem_days,
@@ -278,6 +297,7 @@ class HvacFilterChangePayload(PayloadBase):
             remaining_percent=None
             if rem_pct_raw in (0xFE, 0xFF)
             else rem_pct_raw / 2.0,
+            days_lsb=days_lsb,
         )
 
     def to_bytes(self) -> bytes:
@@ -319,6 +339,10 @@ class HvacFilterChangePayload(PayloadBase):
             result["days_lifetime"] = self.days_lifetime
         if self.remaining_percent is not None:
             result["percent_remaining"] = self.remaining_percent / 100.0
+        if self.days_lsb is not None:
+            # only the low bytes: vendor strategies recover the full values
+            result["_days_remaining_lsb"] = self.days_lsb[0]
+            result["_days_lifetime_lsb"] = self.days_lsb[1]
         return result
 
 
@@ -1861,7 +1885,15 @@ class HvacFanRatePayload(PayloadBase):
             0x00: "speed 0",
         }
         rate_str = rate_map.get(rate_byte, f"0x{rate_byte:02X}")
-        return {"fan_mode": mode_str, "fan_rate": rate_str}
+        # The raw block is passed on for vendor strategies whose rate codes
+        # differ from the generic map (e.g. Meltem, where E4/E5/E6 are the
+        # LOW/MEDIUM/HIGH presets and C9-D2 are airflows), like 22F1 does
+        # with _mode_index.
+        return {
+            "fan_mode": mode_str,
+            "fan_rate": rate_str,
+            "_raw_payload": b.hex().upper(),
+        }
 
 
 # ----------------------------------------------------------------------
